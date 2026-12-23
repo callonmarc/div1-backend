@@ -1,10 +1,28 @@
 const Stripe = require("stripe");
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
+const CATALOG = {
+  "Pain Division Shirt": 7499,
+  "Rock & Roll Shirt": 4000,
+  "No Tomorrow Shirt": 4000,
+};
+
 function calculateShipping(subtotal, shippingAddress) {
   return 1000; // $10.00 flat rate, in cents
 }
 
+async function getUnitAmount(item) {
+  if (Object.prototype.hasOwnProperty.call(CATALOG, item.name)) {
+    return CATALOG[item.name];
+  }
+
+  if (!item.priceId) {
+    throw new Error("Unknown product");
+  }
+
+  const price = await stripe.prices.retrieve(item.priceId);
+  return price.unit_amount;
+}
 
 module.exports = async (req, res) => {
   // CORS
@@ -31,11 +49,15 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: "Shipping address required" });
     }
 
-    // Look up each price from Stripe to get real amounts (don't trust client-sent prices)
+    // Price from the server catalog first so checkout does not trust client amounts.
     let subtotal = 0;
     for (const item of cart) {
-      const price = await stripe.prices.retrieve(item.priceId);
-      subtotal += price.unit_amount * item.quantity;
+      const quantity = Math.max(1, Number.parseInt(item.quantity, 10) || 1);
+      const unitAmount = await getUnitAmount(item);
+      if (!unitAmount) {
+        return res.status(400).json({ error: "Unknown product" });
+      }
+      subtotal += unitAmount * quantity;
     }
 
     const shippingCost = calculateShipping(subtotal, shippingAddress);
