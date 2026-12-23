@@ -2,7 +2,7 @@ const Stripe = require("stripe");
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const CATALOG = {
-  "Pain Division Shirt": 7499,
+  "Pain Division Shirt": 6000,
   "Rock & Roll Shirt": 4000,
   "No Tomorrow Shirt": 4000,
 };
